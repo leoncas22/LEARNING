@@ -50,7 +50,20 @@ app.use(
 // served directly, outside /api, matching the relative URL that upload
 // returns (e.g. "/uploads/<file>").
 if (env.storage.driver === 'local') {
-  app.use('/uploads', express.static(path.resolve(process.cwd(), env.storage.localUploadDir)));
+  app.use(
+    '/uploads',
+    express.static(path.resolve(process.cwd(), env.storage.localUploadDir), {
+      dotfiles: 'deny',
+      index: false,
+      setHeaders: (res, filePath) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        // Images may render inline (lesson content); documents always download.
+        if (!/\.(png|jpe?g|webp)$/i.test(filePath)) {
+          res.setHeader('Content-Disposition', 'attachment');
+        }
+      },
+    })
+  );
 }
 app.use('/api', routes);
 

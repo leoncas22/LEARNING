@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import crypto from 'crypto';
 import env from '../config/env.js';
 import authConfig from '../config/auth.config.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -59,6 +60,12 @@ async function issueSession(user) {
 
 const invalidCredentials = () => new AppError('Invalid username or password', 401, 'INVALID_CREDENTIALS');
 
+let dummyPasswordHashPromise;
+function getDummyPasswordHash() {
+  dummyPasswordHashPromise ??= hashPassword(crypto.randomUUID());
+  return dummyPasswordHashPromise;
+}
+
 export async function login({ username, email, password }) {
   // The current database uses the globally unique `email` column as its login
   // identifier. Accept both API names so existing clients remain compatible,
@@ -71,7 +78,9 @@ export async function login({ username, email, password }) {
   });
   if (!user || user.deletedAt) {
     // Same generic error whether or not the email exists — no account
-    // enumeration via the login endpoint.
+    // enumeration via the login endpoint. Spend the same Argon2 work as a real
+    // check so response time does not reveal whether the account exists.
+    await verifyPassword(await getDummyPasswordHash(), password);
     throw invalidCredentials();
   }
 

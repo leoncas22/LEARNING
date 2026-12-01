@@ -12,11 +12,14 @@ import env from '../config/env.js';
  */
 async function send({ to, subject, text }) {
   if (env.isProduction) {
+    // Never write message bodies to production logs: they contain temporary
+    // passwords and single-use reset/verification links.
     // eslint-disable-next-line no-console
     console.warn(
-      '[mail.service] No production email provider configured yet. ' +
-        'Wire one up here before deploying — this call was NOT delivered.'
+      `[mail.service] No production email provider configured — "${subject}" was NOT delivered ` +
+        '(message body withheld from logs).'
     );
+    return;
   }
   // eslint-disable-next-line no-console
   console.log('\n----- MOCK EMAIL -----');

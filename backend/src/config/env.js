@@ -84,6 +84,10 @@ export const env = {
     max: Number(process.env.RATE_LIMIT_MAX || 200),
   },
 
+  // Self-service company sign-up. Defaults to open in development and closed
+  // in production unless explicitly enabled.
+  allowCompanyRegistration: (process.env.ALLOW_COMPANY_REGISTRATION ?? (isProduction ? 'false' : 'true')) === 'true',
+
   startupWarnings,
   isProduction,
 };

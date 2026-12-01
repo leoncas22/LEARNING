@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import env from '../config/env.js';
+import { EXTENSION_BY_MIME_TYPE } from '../validators/upload.validation.js';
 
 /**
  * Every call site (lesson file upload today; course thumbnails, submission
@@ -19,9 +20,10 @@ function ensureLocalDirExists() {
   }
 }
 
-function safeExtension(originalName) {
-  const ext = path.extname(originalName || '').toLowerCase();
-  return /^\.[a-z0-9]{1,10}$/.test(ext) ? ext : '';
+// Extension comes from the validated MIME type only; the original file name is
+// never trusted (see validators/upload.validation.js).
+function extensionFor(mimetype) {
+  return EXTENSION_BY_MIME_TYPE[mimetype] ?? '';
 }
 
 /**
@@ -33,7 +35,7 @@ function safeExtension(originalName) {
 export async function uploadBuffer(buffer, originalName, { mimetype } = {}) {
   if (env.storage.driver === 'local') {
     ensureLocalDirExists();
-    const filename = `${crypto.randomUUID()}${safeExtension(originalName)}`;
+    const filename = `${crypto.randomUUID()}${extensionFor(mimetype)}`;
     fs.writeFileSync(path.join(uploadDir, filename), buffer);
     return { url: `/uploads/${filename}`, provider: 'local', mimetype: mimetype ?? null };
   }

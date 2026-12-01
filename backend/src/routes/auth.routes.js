@@ -18,7 +18,18 @@ import {
   verificationLimiter,
 } from '../middleware/rateLimiter.js';
 
+import env from '../config/env.js';
+import { AppError } from '../middleware/errorHandler.js';
+
 const router = Router();
+
+function companyRegistrationOpen(req, res, next) {
+  if (!env.allowCompanyRegistration) {
+    next(new AppError('Company registration is currently closed. Please contact the platform administrator.', 403, 'REGISTRATION_CLOSED'));
+    return;
+  }
+  next();
+}
 
 router.post('/login', loginLimiter, validate(loginSchema), authController.login);
 router.post('/logout', authController.logout);
@@ -27,6 +38,7 @@ router.get('/me', authenticate, authController.me);
 
 router.post(
   '/register-company',
+  companyRegistrationOpen,
   registerLimiter,
   validate(registerCompanySchema),
   authController.registerCompany

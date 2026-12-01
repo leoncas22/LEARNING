@@ -186,6 +186,9 @@ export async function updateCourse(actingUser, courseId, input) {
   }
 
   if (input.instructorId) {
+    if (actingUser.role === 'INSTRUCTOR' && input.instructorId !== course.instructorId) {
+      throw new AppError('Only a company admin can reassign the course instructor', 403, 'FORBIDDEN');
+    }
     await assertInstructorBelongsToCompany(input.instructorId, actingUser.companyId);
   }
 

@@ -41,14 +41,33 @@ services:
         value: 900000
       - key: RATE_LIMIT_MAX
         value: 200
+      # Public self-service company registration stays closed on staging.
+      # Set to "true" only when open sign-up is intended.
+      - key: ALLOW_COMPANY_REGISTRATION
+        value: "false"
   - type: web
     name: lms-staging-web
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
+    # React Router uses client-side routing: serve index.html for every path
+    # that is not a real file, so deep links and page refreshes do not 404.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
     envVars:
       - key: VITE_API_URL
+        # Must be replaced with the real lms-staging-api URL before the first
+        # deploy; frontend/vite.config.js stops the build while it is present.
         value: https://REPLACE_WITH_ACTUAL_BACKEND_HOST.onrender.com/api
 
 databases:

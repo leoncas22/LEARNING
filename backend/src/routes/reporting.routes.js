@@ -14,5 +14,4 @@ router.get('/departments', reportingController.getSection);
 router.get('/employees/:employeeId', reportingController.getEmployee);
 router.get('/trainings', reportingController.getTrainings);
 router.get('/export/:type', reportingController.exportReport);
-router.get('/export/training', reportingController.exportTraining);
 export default router;
