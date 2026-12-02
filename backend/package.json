@@ -23,6 +23,7 @@
     "test:auth:validation": "node test_auth_registration_validation.mjs",
     "test:system-role-init": "node test_system_role_initialization.mjs",
     "test:reporting": "node --test test_reporting_aggregation.mjs test_reporting_contract.mjs",
+    "test:reporting:integration": "node --test test_reporting.integration.mjs",
     "test:platform-admin": "node --test test_platform_admin_contract.mjs",
     "test:security-hardening": "node --test test_security_hardening_contract.mjs",
     "test:security-hardening:integration": "node test_security_hardening.integration.mjs",

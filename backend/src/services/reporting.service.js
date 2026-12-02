@@ -41,7 +41,6 @@ async function loadSnapshot(companyId) {
         enrolledAt: true,
         dueDate: true,
         completedAt: true,
-        companyId: true,
         course: { select: { deletedAt: true, companyId: true } },
       },
     }),
@@ -61,8 +60,10 @@ async function loadSnapshot(companyId) {
     prisma.department.findMany({ where: { companyId }, select: { id: true, name: true } }),
   ]);
   return {
+    employees: employees.map((employee) => ({ ...employee, role: employee.role.name })),
     courses,
-    enrollments: enrollments.map((enrollment) => ({ ...enrollment, courseDeletedAt: enrollment.course.deletedAt, courseCompanyId: enrollment.course.companyId })),
+    // Enrollment has no companyId column; its tenant is the tenant of its course.
+    enrollments: enrollments.map((enrollment) => ({ ...enrollment, companyId: enrollment.course.companyId, courseDeletedAt: enrollment.course.deletedAt, courseCompanyId: enrollment.course.companyId })),
     attempts,
     certificates,
     competencies,

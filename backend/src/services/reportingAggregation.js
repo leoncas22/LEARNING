@@ -1,7 +1,7 @@
 export const REPORT_TRAINING_STATUSES = ['COMPLETED', 'IN_PROGRESS', 'NOT_STARTED', 'OVERDUE'];
 
 /** Enrollment completion is authoritative; overdue is exclusive and uses a strict dueDate < asOf boundary. */
-export function trainingStatus(enrollment, asOf) {
+export function trainingStatus(enrollment, asOf = new Date()) {
   if (enrollment.status === 'COMPLETED') return 'COMPLETED';
   if (enrollment.dueDate && new Date(enrollment.dueDate) < asOf) return 'OVERDUE';
   return enrollment.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'NOT_STARTED';
