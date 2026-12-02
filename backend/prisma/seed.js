@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
+import { generateCertificateNumber } from '../src/utils/certNumber.js';
+import { generateVerificationCode } from '../src/utils/verificationCode.js';
 
 const prisma = new PrismaClient();
 
@@ -24,6 +26,11 @@ function slugify(text) {
 async function seedCompany(role, index) {
   const name = index === 0 ? 'PT Nusantara Teknologi' : 'PT Sejahtera Manufaktur';
   const slug = slugify(name);
+
+  if (await prisma.company.findUnique({ where: { slug } })) {
+    console.log(`${name} already exists, skipping.`);
+    return;
+  }
 
   const company = await prisma.company.create({
     data: {
@@ -208,7 +215,9 @@ async function seedCompany(role, index) {
           userId: employees[0].id,
           attemptNumber: 1,
           score: 87,
-          status: 'PASSED',
+          passed: true,
+          status: 'GRADED',
+          submittedAt: new Date(),
           completedAt: new Date(),
         },
       });
@@ -222,12 +231,25 @@ async function seedCompany(role, index) {
         },
       });
 
+      const certification = await prisma.certification.create({
+        data: {
+          companyId: company.id,
+          courseId: course.id,
+          title: `${title} Certification`,
+          validityDays: 365,
+          status: 'ACTIVE',
+          requirements: { create: { minProgressPct: 100, quizId: quiz.id, minQuizScore: 80 } },
+        },
+      });
       await prisma.certificate.create({
         data: {
+          certificationId: certification.id,
           userId: employees[0].id,
-          courseId: course.id,
-          certificateNumber: `CERT-2026-${String(ci + 1).padStart(6, '0')}-${index}`,
-          score: 87,
+          companyId: company.id,
+          certificateNumber: await generateCertificateNumber(prisma),
+          verificationCode: await generateVerificationCode(prisma),
+          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+          quizScore: 87,
         },
       });
 
@@ -281,8 +303,6 @@ async function seedCompany(role, index) {
       metadata: { courseTitle: courses[0].title },
     },
   });
-
-  return { company, admin, instructors, employees, courses };
 }
 
 async function main() {
@@ -299,8 +319,10 @@ async function main() {
 
   console.log('Seeding super admin...');
   const superAdminPassword = await argon2.hash(DEV_PASSWORD);
-  await prisma.user.create({
-    data: {
+  await prisma.user.upsert({
+    where: { email: 'superadmin@lms.dev' },
+    update: {},
+    create: {
       roleId: roleEntities.SUPER_ADMIN.id,
       name: 'Platform Super Admin',
       email: 'superadmin@lms.dev',
