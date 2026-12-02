@@ -24,7 +24,7 @@ export default function HrDashboard() {
   const [reportState, setReportState] = useState({ loading: false, error: '', success: false });
   const query = useQuery({ queryKey: ['hr-dashboard'], queryFn: async () => (await getDashboard()).data, refetchInterval: 30000, refetchIntervalInBackground: false, retry: 1 });
   const data = query.data;
-  const kpis = data || {};
+  const kpis = data?.kpis || {};
   const statusData = Array.isArray(data?.training?.status) ? data.training.status : [];
   const departments = Array.isArray(data?.departments) ? data.departments : [];
 
