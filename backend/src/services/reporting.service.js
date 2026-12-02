@@ -9,6 +9,14 @@ const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'];
 const average = (values) => { const valid = values.filter((value) => value !== null && value !== undefined); return valid.length ? Math.round((valid.reduce((sum, value) => sum + Number(value), 0) / valid.length) * 10) / 10 : 0; };
 const certificateStatus = (row, now = new Date()) => row.status === 'REVOKED' ? 'REVOKED' : row.expiresAt && new Date(row.expiresAt) <= now ? 'EXPIRED' : 'ACTIVE';
 
+// Dates in exports follow the calendar day HR sees in the app, not the server's timezone.
+const exportDateFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' });
+function exportDate(value) {
+  if (!value) return '';
+  const { year, month, day } = Object.fromEntries(exportDateFormat.formatToParts(value).map((part) => [part.type, part.value]));
+  return `${year}-${month}-${day}`;
+}
+
 async function loadSnapshot(companyId) {
   const employeeWhere = { companyId, deletedAt: null, role: { name: 'EMPLOYEE' } };
   const [employees, courses, enrollments, attempts, certificates, competencies, records, departments] = await Promise.all([
@@ -209,9 +217,39 @@ export async function getTrainings(user, query = {}) {
   return { data, pagination: buildPaginationMeta({ page, limit, total }) };
 }
 
+/** Separate from loadSnapshot, which deliberately leaves out names and emails. */
+async function getTrainingExportRows(companyId) {
+  const rows = await prisma.enrollment.findMany({
+    where: {
+      course: { companyId, deletedAt: null },
+      user: { companyId, deletedAt: null, role: { name: 'EMPLOYEE' } },
+      status: { not: 'CANCELLED' },
+    },
+    orderBy: [{ user: { name: 'asc' } }, { course: { title: 'asc' } }],
+    select: {
+      status: true,
+      enrolledAt: true,
+      dueDate: true,
+      completedAt: true,
+      user: { select: { name: true, email: true, department: { select: { name: true } } } },
+      course: { select: { title: true } },
+    },
+  });
+  return rows.map((row) => ({
+    employeeName: row.user.name,
+    email: row.user.email,
+    department: row.user.department?.name ?? '',
+    courseTitle: row.course.title,
+    status: trainingStatus(row),
+    assignedDate: exportDate(row.enrolledAt),
+    dueDate: exportDate(row.dueDate),
+    completionDate: exportDate(row.completedAt),
+  }));
+}
+
 export async function getExportRows(user, type) {
+  if (type === 'training') return getTrainingExportRows(user.companyId);
   const data = await loadSnapshot(user.companyId);
-  if (type === 'training') return data.enrollments.map((row) => ({ employeeId: row.userId, courseId: row.courseId, assignedDate: row.enrolledAt, dueDate: row.dueDate, completionDate: row.completedAt, status: trainingStatus(row) }));
   if (type === 'quiz') return data.attempts.map((row) => ({ employeeId: row.userId, score: row.score, passed: row.passed, completedAt: row.completedAt }));
   if (type === 'certifications') return data.certificates.map((row) => ({ employeeId: row.userId, certificateNumber: row.certificateNumber, issuedAt: row.issuedAt, expiresAt: row.expiresAt, status: certificateStatus(row) }));
   if (type === 'competencies') return data.records.map((row) => ({ competencyId: row.competencyId, employeeId: row.userId, level: row.level, score: row.score }));

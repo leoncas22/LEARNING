@@ -34,6 +34,13 @@ let server;
 let baseUrl;
 let tokenA;
 let overdueEnrollment;
+let tenantA;
+
+/** Parses fully quoted CSV (RFC 4180) without embedded line breaks. */
+function parseCsv(text) {
+  return text.trim().split(/\r?\n/).map((line) =>
+    [...line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map((cell) => cell[1].replaceAll('""', '"')));
+}
 
 async function createTenant(label) {
   const roles = Object.fromEntries((await prisma.role.findMany()).map((role) => [role.name, role.id]));
@@ -90,8 +97,19 @@ async function getData(route) {
 before(async () => {
   const a = await createTenant('a');
   const b = await createTenant('b');
+  tenantA = a;
+  // A hostile name that a spreadsheet would run as a formula if left as is.
+  a.employees[1] = await prisma.user.update({
+    where: { id: a.employees[1].id },
+    data: { name: '=HYPERLINK("http://example.test","x")' },
+  });
 
-  await enroll(a.employees[0].id, a.courses[0].id, { status: 'COMPLETED', completedAt: new Date() });
+  await enroll(a.employees[0].id, a.courses[0].id, {
+    status: 'COMPLETED',
+    enrolledAt: new Date('2026-01-05T20:00:00Z'), // already 6 January in Jakarta
+    dueDate: new Date('2026-02-01T00:00:00Z'),
+    completedAt: new Date('2026-01-20T03:00:00Z'),
+  });
   overdueEnrollment = await enroll(a.employees[0].id, a.courses[1].id, { status: 'IN_PROGRESS', dueDate: new Date(Date.now() - DAY) });
   await enroll(a.employees[1].id, a.courses[0].id, { status: 'ASSIGNED', dueDate: new Date(Date.now() + DAY) });
   await enroll(a.employees[1].id, a.courses[1].id, { status: 'CANCELLED' });
@@ -156,15 +174,31 @@ test('every report section endpoint responds', async () => {
   }
 });
 
-test('training export is a CSV with one row per non-cancelled enrollment', async () => {
+test('training export is a readable CSV with one row per non-cancelled enrollment', async () => {
   const response = await get('/export/training');
   assert.equal(response.status, 200, response.text);
   assert.match(response.type, /text\/csv/);
-  const lines = response.text.trim().split(/\r?\n/);
-  assert.equal(lines.length, 4);
-  assert.match(lines[0], /employeeId.*courseId.*assignedDate.*dueDate.*completionDate.*status/);
-  const statusOf = (line) => line.split(',').at(-1).replaceAll('"', '');
-  assert.deepEqual(lines.slice(1).map(statusOf).sort(), ['COMPLETED', 'NOT_STARTED', 'OVERDUE']);
+  const [header, ...rows] = parseCsv(response.text);
+  assert.deepEqual(header, ['employeeName', 'email', 'department', 'courseTitle', 'status', 'assignedDate', 'dueDate', 'completionDate']);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((row) => row[4]).sort(), ['COMPLETED', 'NOT_STARTED', 'OVERDUE']);
+  const employee = tenantA.employees[0];
+  assert.deepEqual(
+    rows.find((row) => row[4] === 'COMPLETED'),
+    [employee.name, employee.email, tenantA.department.name, 'course1', 'COMPLETED', '2026-01-06', '2026-02-01', '2026-01-20'],
+  );
+  for (const row of rows) {
+    for (const date of row.slice(5)) assert.match(date, /^(\d{4}-\d{2}-\d{2})?$/);
+  }
+  // Company B uses the same course titles, so isolation is checked by email.
+  assert.ok(rows.every((row) => row[1].endsWith(`-a-${suffix}@example.test`)));
+});
+
+test('training export neutralises spreadsheet formulas', async () => {
+  const rows = parseCsv((await get('/export/training')).text);
+  const hostile = rows.find((row) => row[1] === tenantA.employees[1].email);
+  assert.equal(hostile?.[0], `'${tenantA.employees[1].name}`);
+  assert.ok(rows.flat().every((cell) => !/^[=+\-@\t\r]/.test(cell)));
 });
 
 test('the other export types respond and unknown types are rejected', async () => {
