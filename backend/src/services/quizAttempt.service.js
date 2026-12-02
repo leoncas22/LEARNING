@@ -204,11 +204,18 @@ export async function startOrResumeAttempt(actingUser, quizId) {
     shuffleOptions: quiz.shuffleOptions,
   });
 
+  // Number from the highest existing attempt, not from finalizedCount: rows with
+  // a legacy status (PASSED/FAILED) still occupy their attemptNumber.
+  const { _max } = await prisma.quizAttempt.aggregate({
+    where: { quizId, userId: actingUser.id },
+    _max: { attemptNumber: true },
+  });
+
   const attempt = await prisma.quizAttempt.create({
     data: {
       quizId,
       userId: actingUser.id,
-      attemptNumber: finalizedCount + 1,
+      attemptNumber: (_max.attemptNumber ?? 0) + 1,
       status: 'IN_PROGRESS',
       questionOrder: snapshot.questionOrder,
       optionOrder: snapshot.optionOrder,
