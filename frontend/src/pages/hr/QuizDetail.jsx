@@ -137,7 +137,7 @@ export default function QuizDetail({ basePath = "/hr", Layout = HrLayout }) {
   }
 
   return (
-    <HrLayout>
+    <Layout>
       {dialog}
       {actionError && (
         <div
@@ -304,6 +304,6 @@ export default function QuizDetail({ basePath = "/hr", Layout = HrLayout }) {
           />
         )}
       </Modal>
-    </HrLayout>
+    </Layout>
   );
 }

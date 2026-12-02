@@ -5,7 +5,7 @@ import * as employeeService from '../../services/employeeService';
 import { EmptyState, ErrorState, LoadingState, Pagination, SearchInput, StatusBadge, useConfirm } from '../../components/ui/Primitives';
 
 const ASSIGNABLE_ROLES = ['EMPLOYEE', 'INSTRUCTOR'];
-const inputClass = 'w-full rounded-xl border-border-warm bg-white px-3 py-2.5 text-sm text-espresso';
+const inputClass = 'w-full rounded-xl border border-border-warm bg-white px-3 py-2.5 text-sm text-espresso';
 const emptyForm = { name: '', email: '', password: '', role: 'EMPLOYEE', departmentId: '', positionId: '', employeeNumber: '' };
 
 export default function UserManagement() {
